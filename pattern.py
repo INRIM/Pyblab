@@ -209,7 +209,7 @@ class Pattern(object):
 
 
 	def write(self, seq, alines = [], anames = None, dlines = [], dnames = None,
-			rate = 10000., minV = -10., maxV = 10., delays = None):
+			rate = 10000., minV = -10., maxV = 10., delays = None, ext_trig = None):
 		"""
 		Write the pattern to the National Instruments device using PyDAQmx.
 
@@ -242,6 +242,9 @@ class Pattern(object):
 		delays : dict or callable
 			optional dictionary of delays to apply to the output for some
 			channels. It will be called by items in anames and dnames.
+		ext_trig : None or str
+			optional name of the channel for ext. trigger, e.g. "Dev0/PFI0"
+			if not None, the pattern will wait for a trigger on this port
 
 
 		Note
@@ -317,6 +320,10 @@ class Pattern(object):
 		if self.analog_lines:
 			self.analog_output.CreateAOVoltageChan(alines, "", minV, maxV, DAQmx_Val_Volts, None)
 			self.analog_output.CfgSampClkTiming("", self.rate, DAQmx_Val_Rising, DAQmx_Val_ContSamps, self.buffer_size)
+			
+			if ext_trig is not None:
+				self.analog_output.CfgDigEdgeStartTrig(ext_trig, DAQmx_Val_Rising)
+			
 			self.analog_output.WriteAnalogF64(self.buffer_size, 0, 10., DAQmx_Val_GroupByScanNumber, self.analog_word(), ctypes.byref(self.read), None)
 
 		# Set the digital output task
@@ -364,10 +371,13 @@ class Pattern(object):
 				self.buffer_size = sum(self.ms2n(self.dt))
 
 
-
-
+			
 			self.digital_output.CreateDOChan(dlines, "", DAQmx_Val_ChanPerLine)
 			self.digital_output.CfgSampClkTiming(doclock, self.rate, DAQmx_Val_Rising, DAQmx_Val_ContSamps, self.buffer_size)
+			
+			if (ext_trig is not None) and not self.analog_lines:
+				self.digital_output.CfgDigEdgeStartTrig(ext_trig, DAQmx_Val_Rising)
+			
 			self.digital_output.WriteDigitalLines(self.buffer_size, 0, 10., DAQmx_Val_GroupByScanNumber, self.digital_word(), ctypes.byref(self.read), None)
 
 
