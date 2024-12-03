@@ -209,7 +209,7 @@ class Pattern(object):
 
 
 	def write(self, seq, alines = [], anames = None, dlines = [], dnames = None,
-			rate = 10000., minV = -10., maxV = 10., delays = None, ext_trig = None):
+			rate = 10000., minV = -10., maxV = 10., delays = None, ext_trig = None, retriggerable=False, counter_channel = "/Dev1/ctr1", counter_source = "/Dev1/Ctr1InternalOutput"):
 		"""
 		Write the pattern to the National Instruments device using PyDAQmx.
 
@@ -285,7 +285,9 @@ class Pattern(object):
 
 		# set the buffer size
 		self.buffer_size = sum(self.ms2n(self.dt))
-
+	
+		if retriggerable==False:
+			counter_source=""
 
 		# Set the analog output task
 		# 1. create ao channel
@@ -319,10 +321,11 @@ class Pattern(object):
 
 		if self.analog_lines:
 			self.analog_output.CreateAOVoltageChan(alines, "", minV, maxV, DAQmx_Val_Volts, None)
-			self.analog_output.CfgSampClkTiming("", self.rate, DAQmx_Val_Rising, DAQmx_Val_ContSamps, self.buffer_size)
+			self.analog_output.CfgSampClkTiming(counter_source, self.rate, DAQmx_Val_Rising, DAQmx_Val_ContSamps, self.buffer_size)
 			
-			if ext_trig is not None:
+			if ext_trig is not None and retriggerable==False:
 				self.analog_output.CfgDigEdgeStartTrig(ext_trig, DAQmx_Val_Rising)
+		
 			
 			self.analog_output.WriteAnalogF64(self.buffer_size, 0, 10., DAQmx_Val_GroupByScanNumber, self.analog_word(), ctypes.byref(self.read), None)
 
@@ -364,10 +367,13 @@ class Pattern(object):
 			if self.analog_lines:
 				doclock = "/Dev1/ao/SampleClock"
 			else:
-				#No analog lines found. Digital lines clock switched to 100kHzTimebase.
-				# Rate set to 100 kHz. User rate ignored.
-				doclock = "100kHzTimebase"
-				self.rate = 100000.
+				if retriggerable == False:
+					#No analog lines found. Digital lines clock switched to 100kHzTimebase.
+					# Rate set to 100 kHz. User rate ignored.
+					doclock = "100kHzTimebase"
+					self.rate = 100000.
+				else:
+					doclock = counter_source
 				self.buffer_size = sum(self.ms2n(self.dt))
 
 
@@ -375,10 +381,25 @@ class Pattern(object):
 			self.digital_output.CreateDOChan(dlines, "", DAQmx_Val_ChanPerLine)
 			self.digital_output.CfgSampClkTiming(doclock, self.rate, DAQmx_Val_Rising, DAQmx_Val_ContSamps, self.buffer_size)
 			
-			if (ext_trig is not None) and not self.analog_lines:
+			if (ext_trig is not None) and not self.analog_lines and retriggerable==False:
 				self.digital_output.CfgDigEdgeStartTrig(ext_trig, DAQmx_Val_Rising)
 			
 			self.digital_output.WriteDigitalLines(self.buffer_size, 0, 10., DAQmx_Val_GroupByScanNumber, self.digital_word(), ctypes.byref(self.read), None)
+		
+		# set up a retriggerable clock similar to acuisition
+		if retriggerable:
+			if ext_trig is None:
+				raise Exception("Please specify a trigger port when asking retriggerable patterns!")
+
+			
+			self.counter = Task()
+			
+			self.counter.CreateCOPulseChanFreq(counter_channel, "", DAQmx_Val_Hz, DAQmx_Val_Low, 0, self.rate, 0.5);
+			self.counter.CfgImplicitTiming(DAQmx_Val_FiniteSamps, self.buffer_size)
+			self.counter.CfgDigEdgeStartTrig(ext_trig, DAQmx_Val_Rising)
+			self.counter.SetStartTrigRetriggerable(True)
+			self.counter.StartTask() # counter starts only once
+
 
 
 
