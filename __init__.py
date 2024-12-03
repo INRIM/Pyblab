@@ -337,7 +337,7 @@ class Experiment(object):
 		self.config.read_file(io.StringIO(default_exp))
 		self.config.read(cfg)
 
-	def set_pattern(self, seqstr=None, rate=10000, minV=-10., maxV=10., max_acq=None, ext_trig=None):
+	def set_pattern(self, seqstr=None, rate=10000, minV=-10., maxV=10., max_acq=None, ext_trig=None, retriggerable=False):
 		"""Set the pattern to the National Instruments device using PyDAQmx.
 
 		Parameters
@@ -434,7 +434,7 @@ class Experiment(object):
 		# push data to pattern
 		self.pattern.write(self.sequence, alines = self.analog_lines, anames = self.analog_channels,
 			dlines = self.digital_lines, dnames = self.digital_channels,
-			rate = rate, minV = minV, maxV = maxV, delays = delays, ext_trig=self.ext_trig_channel)
+			rate = rate, minV = minV, maxV = maxV, delays = delays, ext_trig=self.ext_trig_channel, retriggerable=retriggerable)
 		
 		
 
