@@ -596,3 +596,25 @@ class Experiment(object):
 	
 	def add_note(self, x):
 		self.notes += [x]
+		
+		
+	def shuffle_cycles(self, shuffle = [0,2,1,3,4,6,5,7]):
+		"""
+		Reorder the cycle and sequence list.
+		This is inspired by PTB-style interleaving.
+		"""
+		
+		if len(self.cycles_with_repeates) != len(self.seqs):
+			raise Exception("Cannot shuffle experiment with different numbers of sequences and cycles")
+		
+		if len(self.cycles_with_repeates) != len(shuffle):
+			raise Exception("Shuffle sequence has different number of elements than original sequence")
+			
+		
+		new_cycles = [self.cycles_with_repeates[x] for x in shuffle]
+		new_seqs = [self.seqs[x] for x in shuffle]
+		
+		
+		self.cycles_with_repeates = new_cycles
+		self.seqs = new_seqs
+	
