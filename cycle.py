@@ -60,9 +60,11 @@ class Cycle(object):
 		self.control = None
 		
 		self.header = None
+		self.n = -1
 			
 	def wait_for_data(self):
-		self._data, self.n = self.acq.get_data()
+		self._data, acq_n = self.acq.get_data()
+		self.n += 1
 						
 	def pre(self):
 		pass
