@@ -112,8 +112,8 @@ class Experiment(object):
 		self.acq = None
 		self.config = configparser.ConfigParser(allow_no_value=True)
 		self.controls = []
-		self.cycles = []
-		self.cycles_repeat = []
+		self.cycles = [] # unique cycles
+		self.cycles_with_repeates = [] # cycles may be called repeatedly
 		self.is_running = False
 		
 		if name:
@@ -164,11 +164,10 @@ class Experiment(object):
 	def _run(self):
 		"""Threaded loop for cycles"""
 		while self.is_running:
-			for n, i in enumerate(self.cycles):
-				for x in range(self.cycles_repeat[n]):
-					i.pre()
-					i.wait_for_data()
-					i.post()
+			for n, i in enumerate(self.cycles_with_repeates):
+				i.pre()
+				i.wait_for_data()
+				i.post()
 
 	def clear(self):
 		self.is_running = False # should use an event
@@ -561,7 +560,7 @@ class Experiment(object):
 #			a = what(self.acq, filo=self.file, name=name, **kwargs)
 
 		self.cycles += [a]
-		self.cycles_repeat += [rep]
+		self.cycles_with_repeates += [a]*rep
 		
 		if seq:
 			self.seqs += [seq]*rep
@@ -597,3 +596,25 @@ class Experiment(object):
 	
 	def add_note(self, x):
 		self.notes += [x]
+		
+		
+	def shuffle_cycles(self, shuffle = [0,2,1,3,4,6,5,7]):
+		"""
+		Reorder the cycle and sequence list.
+		This is inspired by PTB-style interleaving.
+		"""
+		
+		if len(self.cycles_with_repeates) != len(self.seqs):
+			raise Exception("Cannot shuffle experiment with different numbers of sequences and cycles")
+		
+		if len(self.cycles_with_repeates) != len(shuffle):
+			raise Exception("Shuffle sequence has different number of elements than original sequence")
+			
+		
+		new_cycles = [self.cycles_with_repeates[x] for x in shuffle]
+		new_seqs = [self.seqs[x] for x in shuffle]
+		
+		
+		self.cycles_with_repeates = new_cycles
+		self.seqs = new_seqs
+	
